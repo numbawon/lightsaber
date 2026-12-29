@@ -16,10 +16,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const press = (type, x, y) => cdp('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 });
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: 412, height: 892, deviceScaleFactor: 1, mobile: true });
+  // Phones run audio at 48 kHz; desktop headless defaults to 44.1
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{const A=AudioContext;window.AudioContext=class extends A{constructor(o){super({sampleRate:48000,...o})}}}` });
+  await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Page.navigate', { url: 'http://localhost:8099/' });
   for (let i = 0; i < 80; i++) { await sleep(500); await js(`if(window.SaberVisual)SaberVisual.TUNE.minScale=1`); if (await js(`document.querySelector('#start')?.classList.contains('ready')`)) break; }
   console.log('start:', await js(`document.querySelector('#msg').textContent`)); await shot('0-start');
-  await press('mousePressed', 206, 400); await press('mouseReleased', 206, 400); await sleep(3500);
+  await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 206, y: 400 }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(3500);
+  if (!await js('__saber.on')) throw new Error('tap did not start the app: ' + errs.join('; '));
   console.log('on:', await js(`JSON.stringify([__saber.on,__saber.vis.len,__saber.ctx.state])`)); await shot('1-idle');
   // Tap the output and measure level
   await js(`(()=>{const s=__saber,a=s.ctx.createAnalyser();a.fftSize=8192;s.master.connect(a);window.lvl=()=>{const b=new Float32Array(8192);a.getFloatTimeDomainData(b);let e=0,p=0;for(const v of b){e+=v*v;p=Math.max(p,Math.abs(v))}return 'rms '+Math.sqrt(e/8192).toFixed(3)+' peak '+p.toFixed(2)}})()`);
@@ -31,7 +35,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(700); await js(`document.querySelector('#gear').click()`); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
   await js(`document.querySelector('#gear').click()`); await sleep(300); await shot('6-unstable');
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(1800); console.log('off:', await js(`JSON.stringify([__saber.on,__saber.vis.len])`), await js('lvl()')); await shot('7-off');
-  console.log('cached:', await js(`caches.open('saber-v2').then(c=>c.keys()).then(k=>k.length)`));
+  console.log('cached:', await js(`caches.open('saber-v3').then(c=>c.keys()).then(k=>k.length)`));
   srv.kill(); await sleep(500); await cdp('Page.reload'); await sleep(7000);
   const off = await js(`document.querySelector('#msg')?.textContent`); console.log('server dead, reload:', off); if (off !== 'Tap to begin') process.exitCode = 1;
   if (await js(`document.querySelector('#gl').getContext('webgl').isContextLost()`)) errs.push('WebGL context lost');

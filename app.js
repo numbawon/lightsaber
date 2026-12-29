@@ -31,11 +31,13 @@ function openAudio() {
   master = gain(cfg.volume, ctx.destination); lim.connect(master); bus = gain(1, lim);
   const rev = ctx.createConvolver(); bus.connect(rev); rev.connect(gain(LEVEL.reverb, lim)); blade = gain(0, bus);
   buffers = {};
-  for (const [k, d] of Object.entries(raw.sounds)) { buffers[k] = ctx.createBuffer(1, d.length, raw.sr); buffers[k].copyToChannel(d, 0); }
-  raw = null; rev.buffer = buffers.impulse;
+  for (const [k, d] of Object.entries(raw.sounds)) { // A convolver rejects any rate but the context's own, so the reverb noise is simply relabelled.
+    buffers[k] = ctx.createBuffer(1, d.length, k === 'impulse' ? ctx.sampleRate : raw.sr); buffers[k].copyToChannel(d, 0); }
+  rev.buffer = buffers.impulse;
   for (const k of ['hum', 'low0', 'high0', 'low1', 'high1', 'low2', 'high2', 'lockup']) {
     const s = ctx.createBufferSource(), g = gain(0, blade); s.buffer = buffers[k]; s.loop = true; s.connect(g); s.start(0, Math.random() * 2); loops[k] = { s, g: g.gain };
   }
+  raw = null;
 }
 function play(k, vol, rate) { const s = ctx.createBufferSource(); s.buffer = buffers[k]; s.playbackRate.value = rate || 1; s.connect(gain(vol, bus)); s.start(); }
 function pick(k, n) { let i = Math.floor(Math.random() * n); if (i === last[k]) i = (i + 1) % n; last[k] = i; return k + i; }
@@ -127,7 +129,9 @@ $('gear').onclick = () => panel($('panel').hidden); apply();
 const awake = async () => { try { await navigator.wakeLock.request('screen'); } catch (e) {} };
 ready.then(() => { $('msg').textContent = 'Tap to begin'; $('start').classList.add('ready'); }, e => { $('msg').textContent = 'Sound failed: ' + e.message; });
 $('start').onclick = async () => {
-  if (!raw || ctx) return; openAudio(); ctx.resume(); $('start').hidden = true;
+  if (!raw || ctx) return;
+  try { openAudio(); } catch (e) { if (ctx) ctx.close(); ctx = null; loops = {}; $('msg').textContent = 'Sound failed: ' + e.message; return; }
+  ctx.resume(); $('start').hidden = true;
   try { if (window.DeviceMotionEvent && DeviceMotionEvent.requestPermission) DeviceMotionEvent.requestPermission(); } catch (e) {}
   // Portrait lock only works in fullscreen; without it, swinging would rotate the page.
   try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('portrait'); } catch (e) {}
