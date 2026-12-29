@@ -1,4 +1,4 @@
-// node test/browser.js outdir - drives the app in headless Chromium (starts its own server)
+// node test/browser.js outdir - drives the app in headless Chromium (starts its own server, or pass a URL as the second argument)
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const out = process.argv[2], prof = fs.mkdtempSync(path.join(out, 'prof-')); const env = { ...process.env }; delete env.LD_LIBRARY_PATH;
 const cr = spawn('chromium-browser', ['--headless=new', '--no-sandbox', '--remote-debugging-port=9333', '--user-data-dir=' + prof, '--use-gl=angle', '--use-angle=gles-egl',
@@ -19,7 +19,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // Phones run audio at 48 kHz; desktop headless defaults to 44.1
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `{const A=AudioContext;window.AudioContext=class extends A{constructor(o){super({sampleRate:48000,...o})}}}` });
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
-  await cdp('Page.navigate', { url: 'http://localhost:8099/' });
+  await cdp('Page.navigate', { url: process.argv[3] || 'http://localhost:8099/' });
   for (let i = 0; i < 80; i++) { await sleep(500); await js(`if(window.SaberVisual)SaberVisual.TUNE.minScale=1`); if (await js(`document.querySelector('#start')?.classList.contains('ready')`)) break; }
   console.log('start:', await js(`document.querySelector('#msg').textContent`)); await shot('0-start');
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 206, y: 400 }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(3500);
@@ -47,6 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (await js('__saber.font.id') !== f || h.includes('rms 0.000')) errs.push('font failed: ' + f); await sleep(900);
   }
   for (let i = 0; i < 40; i++) { await sleep(500); if (await js(`caches.open('saberfonts-v1').then(c=>c.keys()).then(k=>k.length)===undefined`)) break; if (await js(`(async()=>{const c=await caches.open('saberfonts-v1'),n=(await c.keys()).length,f=await(await fetch('fonts.json')).json();return n>=Object.values(f).reduce((a,x)=>a+Object.keys(x.files).length,0)})()`)) { console.log('all fonts stored offline'); break; } }
+  if (process.argv[3]) { console.log('errors:', errs.length ? errs : 'none'); if (errs.length) process.exitCode = 1; return; }   // cannot switch off a remote server
   srv.kill(); await sleep(500); await cdp('Page.reload'); await sleep(7000);
   const off = await js(`document.querySelector('#msg')?.textContent`); console.log('server dead, reload:', off); const of = await js('__saber.font.id'); console.log('offline font:', of); if (off !== 'Tap to begin' || of !== 'jedi') process.exitCode = 1;
   if (await js(`document.querySelector('#gl').getContext('webgl').isContextLost()`)) errs.push('WebGL context lost');
