@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json">
+<title>Lightsaber</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:sans-serif;color:#fff}
+#glow{position:fixed;inset:0;transition:background .3s;background:radial-gradient(ellipse at 50% 50%,transparent 0,#000 70%)}
+#blade{position:fixed;left:50%;bottom:90px;width:34px;margin-left:-17px;height:0;border-radius:17px 17px 0 0;
+ background:#fff;transition:height .45s cubic-bezier(.2,.8,.2,1);
+ box-shadow:0 0 12px 6px var(--c),0 0 40px 18px var(--c),0 0 90px 40px var(--c)}
+#hilt{position:fixed;left:50%;bottom:0;width:44px;margin-left:-22px;height:100px;
+ background:linear-gradient(90deg,#333,#bbb 40%,#555 60%,#222);border-radius:6px}
+#hilt:before{content:"";position:absolute;top:10px;left:0;right:0;height:6px;background:#111}
+#hilt:after{content:"";position:absolute;top:30px;left:14px;width:16px;height:16px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#ui{position:fixed;top:8px;left:0;right:0;text-align:center;font-size:13px;opacity:.7;z-index:5}
+#colors{position:fixed;top:34px;left:0;right:0;display:flex;justify-content:center;gap:12px;z-index:5}
+#colors b{width:30px;height:30px;border-radius:50%;border:2px solid #fff6}
+#clash{position:fixed;right:14px;bottom:14px;z-index:5;padding:14px 18px;border-radius:30px;background:#fff2;border:1px solid #fff5;color:#fff}
+#start{position:fixed;inset:0;z-index:9;background:#000d;display:flex;align-items:center;justify-content:center;font-size:24px;text-align:center}
+</style></head><body>
+<div id="glow"></div><div id="blade"></div><div id="hilt"></div><div id="flash"></div>
+<div id="ui">tap hilt to ignite/retract · swing · strike</div>
+<div id="colors"></div>
+<button id="clash">CLASH</button>
+<div id="start">⚔️<br>Tap to awaken</div>
+<script>
+const $=id=>document.getElementById(id);
+const COLORS={blue:'#2a7bff',green:'#2dff4a',red:'#ff2a2a',purple:'#b02aff',yellow:'#ffe62a',white:'#cfe8ff'};
+let color=localStorage.color||'blue', on=false, ctx, master, hum, swingG, swingF, humF, humOsc;
+let speed=0, lastHit=0, bladeLen=()=>innerHeight-110;
+
+function setColor(n){color=n;localStorage.color=n;const c=COLORS[n];
+ document.documentElement.style.setProperty('--c',c);
+ $('glow').style.background=`radial-gradient(ellipse at 50% 70%,${c}55 0,#000 75%)`}
+for(const n in COLORS){const b=document.createElement('b');b.style.background=COLORS[n];b.onclick=e=>{e.stopPropagation();setColor(n)};$('colors').appendChild(b)}
+setColor(color);
+
+function noiseBuf(sec){const b=ctx.createBuffer(1,ctx.sampleRate*sec,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b}
+function initAudio(){
+ if(ctx)return;
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ master=ctx.createGain();master.gain.value=.8;master.connect(ctx.destination);
+ humF=ctx.createBiquadFilter();humF.type='lowpass';humF.frequency.value=500;
+ hum=ctx.createGain();hum.gain.value=0;
+ humOsc=[['sawtooth',80],['sawtooth',80.7],['square',40]].map(([t,f])=>{const o=ctx.createOscillator();o.type=t;o.frequency.value=f;o.connect(humF);o.start();return o});
+ humF.connect(hum);hum.connect(master);
+ const n=ctx.createBufferSource();n.buffer=noiseBuf(2);n.loop=true;
+ swingF=ctx.createBiquadFilter();swingF.type='bandpass';swingF.Q.value=2;swingF.frequency.value=400;
+ swingG=ctx.createGain();swingG.gain.value=0;n.connect(swingF);swingF.connect(swingG);swingG.connect(master);n.start();
+}
+function sweep(f0,f1,t,type='sawtooth',vol=.4){
+ const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;
+ o.type=type;o.frequency.setValueAtTime(f0,ctx.currentTime);o.frequency.exponentialRampToValueAtTime(f1,ctx.currentTime+t);
+ g.gain.setValueAtTime(vol,ctx.currentTime);g.gain.linearRampToValueAtTime(0,ctx.currentTime+t+.1);
+ o.connect(f);f.connect(g);g.connect(master);o.start();o.stop(ctx.currentTime+t+.15)}
+function crash(power=1){
+ const t=ctx.currentTime;
+ const n=ctx.createBufferSource();n.buffer=noiseBuf(1);
+ const hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.setValueAtTime(3000,t);hp.frequency.exponentialRampToValueAtTime(600,t+.5);
+ const g=ctx.createGain();g.gain.setValueAtTime(Math.min(1,.5+power*.5),t);g.gain.exponentialRampToValueAtTime(.001,t+.6);
+ n.connect(hp);hp.connect(g);g.connect(master);n.start();n.stop(t+.7);
+ [1180,1730,2410,3170].forEach(f=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type='square';o.frequency.setValueAtTime(f*(1+Math.random()*.05),t);o.frequency.exponentialRampToValueAtTime(f*.6,t+.35);
+  og.gain.setValueAtTime(.08,t);og.gain.exponentialRampToValueAtTime(.001,t+.35);o.connect(og);og.connect(master);o.start();o.stop(t+.4)});
+ sweep(220,50,.3,'sawtooth',.5);
+}
+function flash(a=.9){const f=$('flash');f.style.transition='none';f.style.opacity=a;f.style.background=Math.random()<.5?'#fff':COLORS[color];
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity=0}))}
+function hit(power=1){
+ if(!on)return;const now=performance.now();if(now-lastHit<250)return;lastHit=now;
+ crash(power);flash(Math.min(1,.5+power*.5));navigator.vibrate&&navigator.vibrate([40,20,60]);
+ $('blade').style.filter='brightness(3)';setTimeout(()=>$('blade').style.filter='',150)}
+
+async function ignite(){
+ initAudio();ctx.state==='suspended'&&ctx.resume();
+ on=!on;const t=ctx.currentTime;
+ if(on){$('blade').style.height=bladeLen()+'px';sweep(100,600,.45,'sawtooth',.35);
+  hum.gain.cancelScheduledValues(t);hum.gain.linearRampToValueAtTime(.25,t+.4);navigator.vibrate&&navigator.vibrate(80)}
+ else{$('blade').style.height='0';sweep(600,80,.5,'sawtooth',.35);
+  hum.gain.cancelScheduledValues(t);hum.gain.linearRampToValueAtTime(0,t+.45);swingG.gain.linearRampToValueAtTime(0,t+.2)}
+ try{window.wl=await navigator.wakeLock.request('screen')}catch(e){}
+}
+$('hilt').onclick=ignite;
+$('clash').onclick=()=>hit(1);
+
+function frame(){
+ if(ctx&&on){
+  const t=ctx.currentTime,s=Math.min(speed/600,1);
+  humF.frequency.setTargetAtTime(500+s*1500,t,.05);
+  humOsc.forEach((o,i)=>o.frequency.setTargetAtTime([80,80.7,40][i]*(1+s*.5),t,.05));
+  swingG.gain.setTargetAtTime(s*s*.9,t,.04);
+  swingF.frequency.setTargetAtTime(300+s*1800,t,.05);
+  $('blade').style.boxShadow=`0 0 12px 6px var(--c),0 0 ${40+s*30}px ${18+s*14}px var(--c),0 0 ${90+s*60}px ${40+s*30}px var(--c)`;
+ }
+ speed*=.92;requestAnimationFrame(frame)}
+frame();
+
+let prev=null,gotMotion=false;
+function onMotion(e){
+ gotMotion=true;const r=e.rotationRate;
+ if(r)speed=Math.max(speed,Math.hypot(r.alpha||0,r.beta||0,r.gamma||0));
+ const a=e.accelerationIncludingGravity;
+ if(a&&a.x!=null){if(prev){const j=Math.hypot(a.x-prev.x,a.y-prev.y,a.z-prev.z);
+   if(j>22)hit(Math.min(1,j/50));}
+  prev={x:a.x,y:a.y,z:a.z}}
+}
+async function startSensors(){
+ try{if(typeof DeviceMotionEvent!=='undefined'&&DeviceMotionEvent.requestPermission){await DeviceMotionEvent.requestPermission()}}catch(e){}
+ addEventListener('devicemotion',onMotion);
+ setTimeout(()=>{if(!gotMotion)$('ui').textContent='No motion data — swipe to swing, CLASH to strike'},1500)}
+
+let lt=null;
+addEventListener('touchmove',e=>{const t=e.touches[0];if(lt){const d=Math.hypot(t.clientX-lt.x,t.clientY-lt.y),dt=(e.timeStamp-lt.t)||16;speed=Math.max(speed,d/dt*500)}lt={x:t.clientX,y:t.clientY,t:e.timeStamp}},{passive:true});
+addEventListener('touchend',()=>lt=null);
+
+$('start').onclick=async()=>{$('start').remove();initAudio();await startSensors();ignite()};
+addEventListener('resize',()=>{if(on)$('blade').style.height=bladeLen()+'px'});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
