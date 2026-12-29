@@ -21,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await cdp('Emulation.setTouchEmulationEnabled', { enabled: true });
   await cdp('Page.navigate', { url: process.argv[3] || 'http://localhost:8099/' });
   for (let i = 0; i < 80; i++) { await sleep(500); await js(`if(window.SaberVisual)SaberVisual.TUNE.minScale=1`); if (await js(`document.querySelector('#start')?.classList.contains('ready')`)) break; }
-  console.log('start:', await js(`document.querySelector('#msg').textContent`)); await shot('0-start');
+  console.log('start:', await js(`document.querySelector('#msg').textContent`)); await shot('0-start'); console.log('ready ms', await js('Math.round(window.__ready||0)'), 'KB', await js(`Math.round(performance.getEntriesByType('resource').reduce((a,e)=>a+e.encodedBodySize,0)/1024)`));
   await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 206, y: 400 }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(3500);
   if (!await js('__saber.on')) throw new Error('tap did not start the app: ' + errs.join('; '));
   console.log('on:', await js(`JSON.stringify([__saber.on,__saber.vis.len,__saber.ctx.state])`)); await shot('1-idle');
@@ -37,7 +37,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const open = await js(`!document.querySelector('#panel').hidden`); console.log('settings by touch:', open, 'gap below', g.gap); if (!open || g.gap < 60) errs.push('settings button'); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
   await js(`document.querySelector('#gear').click()`); await sleep(300); await shot('6-unstable');
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(1800); console.log('off:', await js(`JSON.stringify([__saber.on,__saber.vis.len])`), await js('lvl()')); await shot('7-off');
-  console.log('cached:', await js(`caches.open('saber-v6').then(c=>c.keys()).then(k=>k.length)`));
+  await sleep(1800); const n0 = await js('__saber.vis.frames'); await sleep(2000); console.log('off: fps', (await js('__saber.vis.frames') - n0) / 2, 'audio', await js('__saber.ctx.state'));
+  console.log('fonts stored:', await js(`caches.open('saberfonts-v1').then(c=>c.keys()).then(k=>[...new Set(k.map(r=>r.url.split('/').at(-2)))].join())`));
+  const csp = await js(`new Promise(r=>{let n=0;document.addEventListener('securitypolicyviolation',()=>n++);const i=document.createElement('script');i.textContent='window.__evil=1';document.head.append(i);const x=document.createElement('script');x.src='https://example.com/x.js';document.head.append(x);setTimeout(()=>r(n+' blocked, ran: '+!!window.__evil),600)})`);
+  console.log('foreign code:', csp); if (!csp.startsWith('2 ') || csp.endsWith('true')) errs.push('CSP'); for (let i = errs.length; i--;) if (/Content Security Policy/.test(errs[i])) errs.splice(i, 1);
+  const w = await js(`(()=>{const f=__saber.font,e=i=>{const d=f.buf['clash'+i].getChannelData(0);let s=0;for(const v of d)s+=v*v;return Math.round(s)};return f.clashes.map(e)})()`); console.log('clash energy, light to heavy:', w.join(' ')); if (w.some((v, i) => i && v < w[i - 1])) errs.push('clash order');
+  console.log('cached:', await js(`caches.open('saber-v7').then(c=>c.keys()).then(k=>k.length)`));
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(300);
   if (!await js('__saber.on')) errs.push('did not switch back on');
   for (const f of ['fuzz', 'rogue', 'crystal', 'teensy', 'synth', 'jedi']) {

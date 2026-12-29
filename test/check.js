@@ -49,3 +49,9 @@ for (let i = 0; i < mixd.length; i++) {
 put(snd.ignite, 0.2, 0.7); put(snd.retract, 9.2, 0.7); let n = 0;
 for (const f of d.frames) { if (f.ev.accent) put(snd['whoosh' + n++ % 3], f.t, 0.45 * f.ev.accent); if (f.ev.hit) { console.log('demo clash at', f.t.toFixed(2)); put(snd['clash' + n++ % 6], f.t, 0.85); } }
 for (let i = 0; i < mixd.length; i++) mixd[i] = Math.tanh(mixd[i]); wav('demo', mixd);
+// Files the app relies on
+const root = path.join(__dirname, '..'), has = f => fs.existsSync(path.join(root, f)), fonts = JSON.parse(fs.readFileSync(path.join(root, 'fonts.json')));
+const list = eval(/F = (\[.*?\])/.exec(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'))[1]); for (const f of list) assert(f === './' || has(f), 'sw.js lists missing ' + f);
+for (const m of fs.readFileSync(path.join(root, 'index.html'), 'utf8').matchAll(/(?:src|href)="([^"]+)"/g)) assert(list.includes(m[1]), m[1] + ' is not stored offline');
+for (const [id, f] of Object.entries(fonts)) { for (const k in f.files) assert(has(`fonts/${id}/${k}.flac`), id + ' missing ' + k); for (const k of ['hum', 'low0', 'high0', 'clash0', 'ignite0', 'retract0']) assert(k in f.files, id + ' lacks ' + k); }
+console.log('files ok');

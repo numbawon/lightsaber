@@ -174,7 +174,7 @@ function impulse() {                          // small, dark room for the reverb
   return x;
 }
 
-function render(progress) {
+function render(progress, only) {
   const H = TUNE.humHz, out = {}, jobs = [];
   jobs.push(['hum', () => drone(H, { seed: 1, tilt: 0.95, top: 5200, drive: 1.5, buzz: 0.22, buzzHz: 1700,
     form: [[190, 140, 1.5], [430, 170, 1.0], [1050, 330, 0.8]] })]);
@@ -187,15 +187,16 @@ function render(progress) {
   for (let i = 0; i < 6; i++) jobs.push(['clash' + i, () => clash(100 + i * 13)]);
   for (let i = 0; i < 3; i++) jobs.push(['whoosh' + i, () => whoosh(200 + i * 7)]);
   jobs.push(['ignite', ignite], ['retract', retract], ['lockup', lockup], ['impulse', impulse]);
-  jobs.forEach(([k, f], i) => { out[k] = f(); if (progress) progress((i + 1) / jobs.length); });
+  const want = only ? jobs.filter(j => only.includes(j[0])) : jobs;
+  want.forEach(([k, f], i) => { out[k] = f(); if (progress) progress((i + 1) / want.length); });
   return out;
 }
 
 const api = { SR, TUNE, render };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SaberSynth = api;
 if (typeof WorkerGlobalScope !== 'undefined' && root instanceof WorkerGlobalScope) {
-  root.onmessage = () => {
-    const s = render(p => root.postMessage({ progress: p }));
+  root.onmessage = e => {
+    const s = render(p => root.postMessage({ progress: p }), e.data);
     root.postMessage({ sounds: s, sr: SR }, Object.values(s).map(a => a.buffer));
   };
 }

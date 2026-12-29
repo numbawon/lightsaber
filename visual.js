@@ -95,6 +95,7 @@ function create(glc, sc) {
   const v = { color: [0.05, 0.25, 1], len: 0, swing: 0, flash: 0, unstable: 0, room: 1, lit: 0, hit: [0, 0.6, 0] };
   let sparks = [], dirty = false, shake = 0;
 
+  v.frames = 0; v.busy = () => sparks.length > 0 || v.flash > 0.01 || v.hit[2] > 0.01;
   v.along = y => Math.max(0.12, Math.min(v.len, (y - EMIT) / REACH)); // 0..1 up the blade
   v.point = f => [0, EMIT + REACH * f];
   v.burst = (f, power, n) => {
