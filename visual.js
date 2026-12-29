@@ -2,18 +2,18 @@
 (function () {
 'use strict';
 // ---- TUNING -------------------------------------------------------------
-const TUNE = { bladeWidth: 0.021, lag: 0.00055, maxLean: 0.3, maxScale: 1.5, minScale: 0.6 };
+const TUNE = { bladeWidth: 0.021, maxScale: 1.5, minScale: 0.6 };
 // -------------------------------------------------------------------------
-const N = 6, EMIT = 0.215, REACH = 0.7;       // y runs 0 (bottom) to 1 (top)
+const EMIT = 0.215, REACH = 0.7;       // y runs 0 (bottom) to 1 (top)
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;
-uniform vec2 R; uniform float T,L,S,F,U,W,B; uniform float A[${N}]; uniform vec3 C,H;
+uniform vec2 R; uniform float T,L,S,F,U,W,B; uniform vec3 C,H;
 const vec2 E=vec2(0.,${EMIT}); const float r=${TUNE.bladeWidth};
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return noise(p)*.55+noise(p*2.1+7.)*.3+noise(p*4.3+3.)*.15;}
-float seg(vec2 p,float a,float l){vec2 d=vec2(sin(a),cos(a));p-=E;return length(p-d*clamp(dot(p,d),0.,l));}
+float seg(vec2 p,float l){p-=E;return length(p-vec2(0.,clamp(p.y,0.,l)));}
 vec3 hilt(vec2 p,vec3 lit){
  float y=p.y, w=.036;
  if(y>.2)w=.041-.25*(y-.2); else if(y>.182)w=.031; else if(y>.172)w=.040; else if(y<.012)w=.040;
@@ -42,22 +42,15 @@ void main(){
  float on=smoothstep(0.,.03,L), len=L*${REACH};
  float fl=.955+.03*sin(T*61.)+.025*(noise(vec2(T*23.,1.))-.5);
  fl*=1.+S*.3;
- vec2 q=p; float wob=(noise(vec2(p.y*26.-T*9.,T*5.))-.5)*.0016;
- wob+=U*(noise(vec2(p.y*34.-T*24.,T*17.))-.5)*.017; q.x+=wob*on;
+ vec2 q=p; float wob=U*(noise(vec2(p.y*34.-T*24.,T*17.))-.5)*.017; q.x+=wob*on;
  float rr=r*(1.+U*.35*(noise(vec2(p.y*70.-T*40.,T*13.))-.5));
- float d=seg(q,A[0],len), e=max(d-rr*.72,0.);
+ float d=seg(q,len), e=max(d-rr*.72,0.);
  float haze=.6+.8*fbm(p*vec2(5.,4.)+vec2(T*.05,-T*.11));
  float g=1.15*exp(-e*62.)+.42*exp(-e*17.)+.21*exp(-e*5.5)*haze+W*.16*exp(-e*1.7)*haze;
  vec3 col=C*g*fl*on;
- for(int i=1;i<${N};i++){                  // motion trail
-  float a0=A[i-1],a1=A[i],k=1.-float(i)/${N}.;   // sweep the arc between two past positions
-  float dt=seg(q,clamp(atan(q.x-E.x,max(q.y-E.y,.001)),min(a0,a1),max(a0,a1)),len);
-  float gap=smoothstep(.002,.03,abs(a1-a0));
-  col+=on*gap*k*k*(C*(.6*exp(-max(dt-r*.5,0.)*48.)+.08*exp(-dt*12.))+vec3(.16)*smoothstep(r,r*.2,dt));
- }
  float core=smoothstep(rr,rr*.62,d);
  col+=on*core*(vec3(2.6)+C)*fl;
- vec2 tip=E+vec2(sin(A[0]),cos(A[0]))*len;   // leading edge while extending
+ vec2 tip=E+vec2(0.,len);   // leading edge while extending
  col+=(C+.4)*exp(-length(p-tip)*26.)*on*(1.-L)*2.2;
  col+=C*exp(-length((p-E)*vec2(1.,2.2))*34.)*on*.9;
  if(H.z>.001){                              // impact flare
@@ -88,7 +81,7 @@ function create(glc, sc) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    u = {}; for (const k of ['R', 'T', 'L', 'S', 'F', 'U', 'W', 'B', 'A', 'C', 'H']) u[k] = gl.getUniformLocation(pr, k);
+    u = {}; for (const k of ['R', 'T', 'L', 'S', 'F', 'U', 'W', 'B', 'C', 'H']) u[k] = gl.getUniformLocation(pr, k);
   }
   function resize() {
     W = innerWidth; Hh = innerHeight;
@@ -100,10 +93,10 @@ function create(glc, sc) {
   glc.addEventListener('webglcontextrestored', () => { build(); resize(); });
 
   const v = { color: [0.05, 0.25, 1], len: 0, swing: 0, flash: 0, unstable: 0, room: 1, lit: 0, hit: [0, 0.6, 0] };
-  let ang = 0, vel = 0, hist = new Array(24).fill(0), sparks = [], dirty = false, shake = 0;
+  let sparks = [], dirty = false, shake = 0;
 
-  v.along = y => Math.max(0.12, Math.min(v.len, (y - EMIT) / (REACH * Math.cos(ang)))); // 0..1 up the blade
-  v.point = f => [Math.sin(ang) * REACH * f, EMIT + Math.cos(ang) * REACH * f];
+  v.along = y => Math.max(0.12, Math.min(v.len, (y - EMIT) / REACH)); // 0..1 up the blade
+  v.point = f => [0, EMIT + REACH * f];
   v.burst = (f, power, n) => {
     const [x, y] = v.point(f), X = W / 2 + x * Hh, Y = Hh - y * Hh;
     for (let i = 0; i < n && sparks.length < 260; i++) {
@@ -115,20 +108,15 @@ function create(glc, sc) {
   v.strike = (f, power, calm) => {
     const [x, y] = v.burst(f, power, Math.round(35 + 90 * power));
     v.hit = [x, y, (0.7 + power * 1.1) * (calm ? 0.35 : 1)]; v.flash = calm ? 0.06 : 0.25 + power * 0.85;
-    vel += (Math.random() < 0.5 ? -1 : 1) * (1.5 + 3 * power); shake = calm ? 0 : power;
+    shake = calm ? 0 : power;
   };
   v.grind = (f, on) => { if (on) { const [x, y] = v.burst(f, 0.45, Math.random() < 0.7 ? 4 : 0); v.hit = [x, y, Math.max(v.hit[2], 0.4 + Math.random() * 0.45)]; } };
 
-  // turn = signed deg/s across the screen
-  v.draw = (time, dt, turn) => {
-    const goal = Math.max(-TUNE.maxLean, Math.min(TUNE.maxLean, turn * TUNE.lag));
-    for (let i = 0; i < 4; i++) { vel += ((goal - ang) * 420 - vel * 24) * dt / 4; ang += vel * dt / 4; }
-    hist.unshift(ang); hist.pop();
+  v.draw = (time, dt) => {
     v.flash *= Math.exp(-dt / 0.085); v.hit[2] *= Math.exp(-dt / 0.13); shake *= Math.exp(-dt / 0.08);
-    const step = Math.max(1, Math.round(0.016 / Math.max(dt, 0.004)));
     gl.uniform2f(u.R, glc.width, glc.height); gl.uniform1f(u.T, time % 600); gl.uniform1f(u.L, v.len); gl.uniform1f(u.S, v.swing);
     gl.uniform1f(u.F, v.flash); gl.uniform1f(u.U, v.unstable); gl.uniform1f(u.W, v.room); gl.uniform1f(u.B, v.lit);
-    gl.uniform1fv(u.A, Array.from({ length: N }, (_, i) => hist[i * step])); gl.uniform3fv(u.C, v.color); gl.uniform3fv(u.H, v.hit);
+    gl.uniform3fv(u.C, v.color); gl.uniform3fv(u.H, v.hit);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     const m = shake > 0.02 ? `translate(${(Math.random() - 0.5) * 26 * shake}px,${(Math.random() - 0.5) * 26 * shake}px) scale(1.03)` : '';
     if (glc.style.transform !== m) glc.style.transform = m;

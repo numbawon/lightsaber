@@ -57,9 +57,9 @@ function strike(p, at) {
 }
 
 // ---- sensors ------------------------------------------------------------
-let turn = 0, gotMotion = false, touchUntil = 0;
+let gotMotion = false, touchUntil = 0;
 function feed(gx, gy, gz, ax, ay, az, t) {
-  const ev = motion.sample(gx, gy, gz, ax, ay, az, t); turn = gz;
+  const ev = motion.sample(gx, gy, gz, ax, ay, az, t);
   if (!on) return; if (ev.hit) strike(ev.hit); if (ev.accent) play(pick('whoosh', 3), LEVEL.whoosh * ev.accent);
 }
 addEventListener('devicemotion', e => {
@@ -87,7 +87,7 @@ stage.addEventListener('pointermove', e => {
 function up(e) {
   if (!touch || e.pointerId !== touch.id) return;
   if (lock) buzz(0); else if (!touch.drag && e.type === 'pointerup') strike(0.75, vis.along(touch.y));
-  if (touch.drag) { motion.raw = 0; turn = 0; } touch = lock = null;
+  if (touch.drag) motion.raw = 0; touch = lock = null;
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 
@@ -95,7 +95,7 @@ stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel',
 let then = performance.now();
 function frame(now) {
   const dt = clamp((now - then) / 1000, 0.001, 0.05); then = now;
-  if (touch && touch.drag && now > touchUntil) { motion.raw = 0; turn = 0; }
+  if (touch && touch.drag && now > touchUntil) motion.raw = 0;
   const m = motion.step(dt);
   vis.len = on ? Math.min(1, vis.len + dt / 0.26 * (1.15 - vis.len * 0.6)) : Math.max(0, vis.len - dt / 0.42);
   vis.swing = m.s; vis.lit += ((on ? 1 : 0.25 + 0.2 * Math.sin(now / 700)) - vis.lit) * 0.1;
@@ -107,7 +107,7 @@ function frame(now) {
     set('lockup', lock && on ? LEVEL.lockup * (0.8 + Math.random() * 0.35) : cfg.unstable ? LEVEL.unstable * (0.6 + Math.random() * 0.7) : 0);
     loops.hum.s.playbackRate.setTargetAtTime(1 + 0.09 * m.s, t, 0.03);
   }
-  vis.draw(now / 1000, dt, on ? turn : 0); requestAnimationFrame(frame);
+  vis.draw(now / 1000, dt); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

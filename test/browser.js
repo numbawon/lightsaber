@@ -35,7 +35,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(700); await js(`document.querySelector('#gear').click()`); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
   await js(`document.querySelector('#gear').click()`); await sleep(300); await shot('6-unstable');
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(1800); console.log('off:', await js(`JSON.stringify([__saber.on,__saber.vis.len])`), await js('lvl()')); await shot('7-off');
-  console.log('cached:', await js(`caches.open('saber-v3').then(c=>c.keys()).then(k=>k.length)`));
+  console.log('cached:', await js(`caches.open('saber-v4').then(c=>c.keys()).then(k=>k.length)`));
   srv.kill(); await sleep(500); await cdp('Page.reload'); await sleep(7000);
   const off = await js(`document.querySelector('#msg')?.textContent`); console.log('server dead, reload:', off); if (off !== 'Tap to begin') process.exitCode = 1;
   if (await js(`document.querySelector('#gl').getContext('webgl').isContextLost()`)) errs.push('WebGL context lost');
