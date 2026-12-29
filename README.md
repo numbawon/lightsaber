@@ -2,7 +2,9 @@
 
 A phone lightsaber: swing it, stop it dead or knock it, and the sound and light respond. It is a web app with no build step and no dependencies.
 
-## Run
+**Open it on a phone: https://numbawon.github.io/lightsaber/**
+
+## Run locally
 
     python3 -m http.server 8080
 
