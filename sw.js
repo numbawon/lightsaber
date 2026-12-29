@@ -1,5 +1,5 @@
 // Network first so edits show up at once; cache when the server is off.
-const C = 'saber-v5', F = ['./', 'index.html', 'app.js', 'visual.js', 'motion.js', 'synth.js', 'fonts.json', 'manifest.json', 'icon.svg'];
+const C = 'saber-v6', F = ['./', 'index.html', 'app.js', 'visual.js', 'motion.js', 'synth.js', 'fonts.json', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(F.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('saber-') && k !== C).map(k => caches.delete(k)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

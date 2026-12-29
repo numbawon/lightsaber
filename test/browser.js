@@ -32,10 +32,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await js(`window.iv=setInterval(()=>{${dm(-650, 2)}},16)`); await sleep(700); console.log('swing', await js('lvl()'), await js('JSON.stringify(__saber.motion.step(0.001))')); await shot('2-swing');
   await js(`clearInterval(iv);${dm(0, 40)}`); await sleep(40); console.log('hit energy', await js('__saber.vis.hit[2]')); await shot('3-clash'); console.log('clash', await js('lvl()'));
   await sleep(1200); await press('mousePressed', 206, 350); await sleep(900); console.log('grind', await js('lvl()')); await shot('4-grind'); await press('mouseReleased', 206, 350);
-  await sleep(700); await js(`document.querySelector('#gear').click()`); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
+  await sleep(700); const g = await js(`(()=>{const r=document.querySelector('#gear').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,gap:innerHeight-r.bottom}})()`);
+  await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: g.x, y: g.y }] }); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(400);
+  const open = await js(`!document.querySelector('#panel').hidden`); console.log('settings by touch:', open, 'gap below', g.gap); if (!open || g.gap < 60) errs.push('settings button'); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
   await js(`document.querySelector('#gear').click()`); await sleep(300); await shot('6-unstable');
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(1800); console.log('off:', await js(`JSON.stringify([__saber.on,__saber.vis.len])`), await js('lvl()')); await shot('7-off');
-  console.log('cached:', await js(`caches.open('saber-v5').then(c=>c.keys()).then(k=>k.length)`));
+  console.log('cached:', await js(`caches.open('saber-v6').then(c=>c.keys()).then(k=>k.length)`));
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(300);
   if (!await js('__saber.on')) errs.push('did not switch back on');
   for (const f of ['fuzz', 'rogue', 'crystal', 'teensy', 'synth', 'jedi']) {

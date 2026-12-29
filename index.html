@@ -9,11 +9,12 @@
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:#e9ecf2;overflow:hidden;overscroll-behavior:none;font:16px/1.4 system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#gear{position:fixed;right:12px;bottom:12px;width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;opacity:.55;padding:12px}
+/* Android keeps the bottom ~48px for navigation, even in fullscreen */
+#gear{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));width:48px;height:48px;border:0;border-radius:50%;background:none;color:#fff;opacity:.55;padding:12px}
 #gear svg{display:block;width:24px;height:24px}
 #hint{position:fixed;left:24px;right:24px;top:max(28px,env(safe-area-inset-top));text-align:center;color:#cfd4de;pointer-events:none;transition:opacity 1.2s 3.5s;text-shadow:0 0 8px #000}
 .on #hint:not(.stay){opacity:0}
-#panel{position:fixed;left:12px;right:12px;bottom:72px;max-width:420px;margin:auto;padding:18px;border-radius:16px;background:#0c0e13f2;box-sizing:border-box}
+#panel{position:fixed;left:12px;right:12px;bottom:calc(148px + env(safe-area-inset-bottom));max-height:calc(100% - 180px - env(safe-area-inset-bottom));overflow-y:auto;max-width:420px;margin:auto;padding:18px;border-radius:16px;background:#0c0e13f2;box-sizing:border-box}
 #colors{display:flex;justify-content:space-between;margin-bottom:14px}
 #colors button{width:44px;height:44px;border-radius:50%;border:4px solid #0c0e13;outline:2px solid transparent}
 #colors button[aria-pressed=true]{outline-color:#fff}
