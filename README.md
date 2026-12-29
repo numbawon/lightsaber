@@ -4,6 +4,13 @@ A phone lightsaber: swing it, stop it dead or knock it, and the sound and light 
 
 **Open it on a phone: https://numbawon.github.io/lightsaber/**
 
+<p>
+<img src="docs/idle.png" width="24%" alt="Blue blade switched on">
+<img src="docs/clash.png" width="24%" alt="Sparks flying from a strike on the blade">
+<img src="docs/unstable.png" width="24%" alt="Jagged red unstable blade">
+<img src="docs/settings.png" width="24%" alt="Settings: colour, sound font, volume, sensitivity">
+</p>
+
 ## Run locally
 
     python3 -m http.server 8080
