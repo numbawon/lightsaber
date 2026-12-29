@@ -35,9 +35,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(700); await js(`document.querySelector('#gear').click()`); await js(`document.querySelector('[data-c=red]').click();document.querySelector('#unstable').click()`); await sleep(400); await shot('5-settings');
   await js(`document.querySelector('#gear').click()`); await sleep(300); await shot('6-unstable');
   await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(1800); console.log('off:', await js(`JSON.stringify([__saber.on,__saber.vis.len])`), await js('lvl()')); await shot('7-off');
-  console.log('cached:', await js(`caches.open('saber-v4').then(c=>c.keys()).then(k=>k.length)`));
+  console.log('cached:', await js(`caches.open('saber-v5').then(c=>c.keys()).then(k=>k.length)`));
+  await press('mousePressed', 206, 800); await press('mouseReleased', 206, 800); await sleep(300);
+  if (!await js('__saber.on')) errs.push('did not switch back on');
+  for (const f of ['fuzz', 'rogue', 'crystal', 'teensy', 'synth', 'jedi']) {
+    await js(`__saber.chooseFont('${f}')`);
+    await sleep(2600); const h = await js('lvl()'); await js(`window.iv=setInterval(()=>{${dm(-650, 2)}},16)`); await sleep(900); const s = await js('lvl()'); await js(`clearInterval(iv);${dm(0, 40)}`); await sleep(190);
+    console.log(f.padEnd(8), await js('__saber.font.id+" pairs "+__saber.motion.pairs'), '| hum', h, '| swing', s, '| clash', await js('lvl()')); await js(dm(0, 0));
+    if (await js('__saber.font.id') !== f || h.includes('rms 0.000')) errs.push('font failed: ' + f); await sleep(900);
+  }
+  for (let i = 0; i < 40; i++) { await sleep(500); if (await js(`caches.open('saberfonts-v1').then(c=>c.keys()).then(k=>k.length)===undefined`)) break; if (await js(`(async()=>{const c=await caches.open('saberfonts-v1'),n=(await c.keys()).length,f=await(await fetch('fonts.json')).json();return n>=Object.values(f).reduce((a,x)=>a+Object.keys(x.files).length,0)})()`)) { console.log('all fonts stored offline'); break; } }
   srv.kill(); await sleep(500); await cdp('Page.reload'); await sleep(7000);
-  const off = await js(`document.querySelector('#msg')?.textContent`); console.log('server dead, reload:', off); if (off !== 'Tap to begin') process.exitCode = 1;
+  const off = await js(`document.querySelector('#msg')?.textContent`); console.log('server dead, reload:', off); const of = await js('__saber.font.id'); console.log('offline font:', of); if (off !== 'Tap to begin' || of !== 'jedi') process.exitCode = 1;
   if (await js(`document.querySelector('#gl').getContext('webgl').isContextLost()`)) errs.push('WebGL context lost');
   if (errs.length) process.exitCode = 1;
   console.log('errors:', errs.length ? errs : 'none');

@@ -20,7 +20,7 @@ class Motion {
   constructor(rand) {
     this.rand = rand || Math.random; this.swingSens = 1; this.hitSens = 1;
     this.raw = 0; this.speed = 0; this.prev = null; this.hist = []; this.lastHit = -9; this.lastAccent = -9;
-    this.swinging = false; this.pair = 0; this.flip = false; this.t1 = null; this.t2 = null;
+    this.swinging = false; this.pair = 0; this.pairs = 3; this.flip = false; this.t1 = null; this.t2 = null;
   }
   // g: deg/s about phone x,y,z. a: m/s2. t: seconds. Returns {hit, accent} (0 = none).
   sample(gx, gy, gz, ax, ay, az, t) {
@@ -49,7 +49,7 @@ class Motion {
     this.speed += (this.raw - this.speed) * (1 - Math.exp(-dt / (this.raw > this.speed ? 0.025 : 0.075)));
     const s = Math.pow(clamp((this.speed - T.swingStart) / (T.swingFull / this.swingSens), 0, 1), T.curve);
     if (!this.swinging && s > 0.004) {
-      this.swinging = true; this.pair = Math.floor(this.rand() * 3) % 3; this.flip = this.rand() < 0.5;
+      this.swinging = true; this.pair = Math.floor(this.rand() * this.pairs) % this.pairs; this.flip = this.rand() < 0.5;
       this.t1 = { mid: 15 + this.rand() * 50, w: 50 }; this.t2 = { mid: this.t1.mid + 180, w: 150 };
     } else if (this.swinging && s < 0.001) this.swinging = false;
     let x = 0;
